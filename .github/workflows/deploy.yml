@@ -1,0 +1,122 @@
+name: Deploy (Vercel)
+
+# CD: publica na Vercel pela conta do GESC usando o token dela, sem
+# depender da integração Git da Vercel (que no plano grátis bloqueia
+# deploy de commits de outras pessoas).
+#
+#   - main → produção, só depois do CI passar;
+#   - PR aberto a partir deste repositório → preview (link no resumo do job);
+#   - também dá para disparar à mão (Actions → Deploy → Run workflow).
+#
+# Segredos necessários (Settings → Secrets and variables → Actions):
+#   VERCEL_TOKEN       token criado na conta Vercel do GESC
+#   VERCEL_ORG_ID      "orgId" de .vercel/project.json (vercel link)
+#   VERCEL_PROJECT_ID  "projectId" de .vercel/project.json
+# As variáveis do Supabase ficam cadastradas no projeto da Vercel; o
+# `vercel pull` baixa as do ambiente certo antes do build.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'pull_request' && github.event.number || 'producao' }}
+  cancel-in-progress: false
+
+env:
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  producao:
+    name: Produção
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Confere o token da Vercel
+        id: token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::Segredo VERCEL_TOKEN não cadastrado — deploy pulado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@v4
+        with:
+          # No workflow_run, publica exatamente o commit que passou no CI.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.token.outputs.ok == 'true'
+        run: npm install --global vercel@latest
+      - if: steps.token.outputs.ok == 'true'
+        run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
+      - if: steps.token.outputs.ok == 'true'
+        run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+      - id: deploy
+        if: steps.token.outputs.ok == 'true'
+        run: echo "url=$(vercel deploy --prebuilt --prod --token='${{ secrets.VERCEL_TOKEN }}')" >> "$GITHUB_OUTPUT"
+      - if: steps.token.outputs.ok == 'true'
+        run: echo "Produção publicada em ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+
+  preview:
+    name: Preview do PR
+    # PRs de forks não recebem os segredos — só PRs de branches daqui.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.url }}
+    steps:
+      - name: Confere o token da Vercel
+        id: token
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::Segredo VERCEL_TOKEN não cadastrado — deploy pulado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.token.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.token.outputs.ok == 'true'
+        run: npm install --global vercel@latest
+      - if: steps.token.outputs.ok == 'true'
+        run: vercel pull --yes --environment=preview --token="${{ secrets.VERCEL_TOKEN }}"
+      - if: steps.token.outputs.ok == 'true'
+        run: vercel build --token="${{ secrets.VERCEL_TOKEN }}"
+      - id: deploy
+        if: steps.token.outputs.ok == 'true'
+        run: echo "url=$(vercel deploy --prebuilt --token='${{ secrets.VERCEL_TOKEN }}')" >> "$GITHUB_OUTPUT"
+      - if: steps.token.outputs.ok == 'true'
+        run: echo "Preview publicado em ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

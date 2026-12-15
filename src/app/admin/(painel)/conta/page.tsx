@@ -31,6 +31,9 @@ export default async function ContaPage({
 
       <Cartao titulo="Trocar senha" className="max-w-md">
         <form action={trocarSenha} className="flex flex-col gap-4">
+          <Campo rotulo="Senha atual">
+            <Entrada name="atual" type="password" autoComplete="current-password" required />
+          </Campo>
           <Campo rotulo="Nova senha">
             <Entrada name="senha" type="password" minLength={10} autoComplete="new-password" required />
           </Campo>

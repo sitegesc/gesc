@@ -56,6 +56,9 @@ export async function removerAdmin(userId: string) {
   if (userId === user.id) voltar(VOLTA, { erro: "Você não pode remover o próprio acesso." });
 
   const db = supabaseServico();
+  const { data: alvo } = await db.from("admins").select("user_id").eq("user_id", userId).maybeSingle();
+  if (!alvo) voltar(VOLTA, { erro: "Essa conta não é de administrador." });
+
   const { count } = await db.from("admins").select("user_id", { count: "exact", head: true });
   if ((count ?? 0) <= 1) voltar(VOLTA, { erro: "Precisa sobrar pelo menos um administrador." });
 

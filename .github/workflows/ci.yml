@@ -1,9 +1,16 @@
 name: CI
 
+# Roda em todo PR e em todo push na main. O deploy (deploy.yml) só
+# acontece depois que este workflow passa na main.
+
 on:
   push:
-    branches: [main, feat/refatoracao]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,6 +20,7 @@ jobs:
   verify:
     name: Lint · typecheck · build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -29,4 +37,48 @@ jobs:
 
       - run: npm run typecheck
 
+      # Sem as chaves do Supabase: garante que o site compila e funciona
+      # "vazio" (é o que protege contra build quebrado por falta de env).
       - run: npm run build
+
+  audit:
+    name: Dependências vulneráveis (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Falha só com vulnerabilidade alta/crítica em dependência de produção.
+      - run: npm audit --omit=dev --audit-level=high
+
+  segredos:
+    name: Segredos no código (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Instala o gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            | tar -xz -C /usr/local/bin gitleaks
+      - name: Procura chaves e senhas no histórico
+        run: gitleaks git --redact --no-banner --exit-code 1 .
+
+  dependency-review:
+    name: Revisão de dependências novas
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

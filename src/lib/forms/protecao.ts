@@ -20,9 +20,13 @@ export function erro(mensagem: string, status = 400) {
 
 /** IP do visitante → hash (não guardamos o IP em si — LGPD). */
 export function hashIp(request: Request): string | null {
+  // Na Vercel, x-vercel-forwarded-for e x-real-ip são definidos pela
+  // própria plataforma (o visitante não consegue forjar). O
+  // x-forwarded-for fica só como reserva para outros ambientes.
   const ip =
+    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("x-real-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
     "";
   if (!ip) return null;
   const sal = process.env.IP_HASH_SALT || SUPABASE_SECRET_KEY;

@@ -8,6 +8,8 @@ export function voltar(
   caminho: string,
   mensagem: { ok: string } | { erro: string },
 ): never {
+  // O caminho pode vir de argumento de server action: só aceita /admin.
+  if (!caminho.startsWith("/admin") || caminho.startsWith("//")) caminho = "/admin";
   const [chave, texto] = "ok" in mensagem ? ["ok", mensagem.ok] : ["erro", mensagem.erro];
   const sep = caminho.includes("?") ? "&" : "?";
   redirect(`${caminho}${sep}${chave}=${encodeURIComponent(texto)}`);
