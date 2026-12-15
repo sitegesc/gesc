@@ -3,7 +3,9 @@
 import { useState, type FormEvent } from "react";
 
 import { CONTATO } from "@/data/gesc";
-import { mailtoHref } from "@/lib/mailto";
+import type { Semestre } from "@/data/oficinas";
+import { enviarFormulario } from "@/lib/forms/enviar";
+import { Armadilha } from "@/components/ui/Armadilha";
 
 import {
   ChoiceChip,
@@ -18,7 +20,6 @@ import {
   TextArea,
   TextInput,
   maskPhone,
-  panelActionClass,
 } from "@/components/ui/FormControls";
 import { TimePicker } from "./TimePicker";
 
@@ -47,11 +48,20 @@ const EMPTY = {
   totalWorkshops: "",
 };
 
-export function InscricaoProfessoresForm() {
+export function InscricaoProfessoresForm({
+  semestres,
+}: {
+  /** Semestres aceitando propostas de oficina. */
+  semestres: Semestre[];
+}) {
+  const [semestreId, setSemestreId] = useState(semestres[0]?.id ?? "");
   const [values, setValues] = useState(EMPTY);
   const [days, setDays] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [href, setHref] = useState<string | null>(null);
+  const [armadilha, setArmadilha] = useState("");
+  const [inicio, setInicio] = useState(() => Date.now());
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
 
   const set = <K extends keyof typeof EMPTY>(key: K, value: string) =>
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -63,7 +73,7 @@ export function InscricaoProfessoresForm() {
 
   const isStudent = values.isStudent === "sim";
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (days.length === 0) {
@@ -71,55 +81,53 @@ export function InscricaoProfessoresForm() {
       return;
     }
     setError(null);
+    setSending(true);
 
-    const link = mailtoHref(
-      CONTATO.email,
-      `Inscrição para aplicar oficina — ${values.fullName}`,
-      [
-        ["É aluno(a) da UNICAMP", isStudent ? "Sim" : "Não"],
-        ...(isStudent ? [["RA", values.ra] as [string, string]] : []),
-        ["Nome completo", values.fullName],
-        ["E-mail", values.email],
-        ["WhatsApp", values.whatsapp],
-        ["Nome da oficina", values.workshopName],
-        ["Descrição", values.workshopDescription],
-        [
-          "Dias de interesse",
-          days
-            .map((d) => DIAS.find((day) => day.value === d)?.label ?? d)
-            .join(", "),
-        ],
-        ["Horário", values.preferredTime],
-        ["Duração de cada dia (h)", values.dayDuration],
-        ["Total de oficinas", values.totalWorkshops],
-      ],
-    );
+    const resultado = await enviarFormulario("/api/propostas", {
+      semestreId,
+      alunoUnicamp: isStudent,
+      ra: isStudent ? values.ra : undefined,
+      nome: values.fullName,
+      email: values.email,
+      whatsapp: values.whatsapp,
+      oficinaNome: values.workshopName,
+      descricao: values.workshopDescription,
+      dias: days,
+      horario: values.preferredTime,
+      duracaoHoras: Number(values.dayDuration.replace(",", ".")),
+      totalOficinas: Number(values.totalWorkshops),
+      site: armadilha,
+      inicio,
+    });
+    setSending(false);
 
-    setHref(link);
-    window.location.href = link;
+    if (resultado.ok) setDone(true);
+    else setError(resultado.erro);
   }
 
   function reset() {
     setValues(EMPTY);
     setDays([]);
     setError(null);
-    setHref(null);
+    setDone(false);
+    setInicio(Date.now());
   }
 
-  if (href) {
+  if (semestres.length === 0) {
     return (
-      <SuccessPanel
-        title="Falta só enviar o e-mail"
-        resetLabel="Preencher de novo"
-        onReset={reset}
-        action={
-          <a href={href} className={panelActionClass}>
-            Abrir e-mail
-          </a>
-        }
-      >
-        Abrimos seu programa de e-mail com a inscrição já preenchida. Se nada
-        abriu, use o botão abaixo — ou escreva para {CONTATO.email}.
+      <p className="py-6 text-center text-[0.95rem] leading-relaxed text-[#555]">
+        No momento não estamos recebendo propostas de oficina. Para falar com
+        a organização, escreva para {CONTATO.email}.
+      </p>
+    );
+  }
+
+  if (done) {
+    return (
+      <SuccessPanel title="Proposta recebida!" onReset={reset} resetLabel="Enviar outra proposta">
+        Obrigado, {values.fullName}! A organização vai analisar a proposta da
+        oficina “{values.workshopName}” e responder pelo e-mail ou WhatsApp
+        informados.
       </SuccessPanel>
     );
   }
@@ -131,7 +139,28 @@ export function InscricaoProfessoresForm() {
         obrigatórios.
       </p>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="relative">
+        <Armadilha value={armadilha} onChange={setArmadilha} />
+
+        {semestres.length > 1 && (
+          <FormSection title="Semestre">
+            <ChoiceGroup>
+              {semestres.map((s) => (
+                <ChoiceChip
+                  key={s.id}
+                  type="radio"
+                  name="semestre"
+                  value={s.id}
+                  checked={semestreId === s.id}
+                  onChange={() => setSemestreId(s.id)}
+                >
+                  {s.rotulo}
+                </ChoiceChip>
+              ))}
+            </ChoiceGroup>
+          </FormSection>
+        )}
+
         <FormSection title="Dados Pessoais">
           <Field label="Você é aluno(a)?" required>
             <ChoiceGroup>
@@ -301,7 +330,7 @@ export function InscricaoProfessoresForm() {
           </Field>
         </FormSection>
 
-        <SubmitButton>Enviar inscrição</SubmitButton>
+        <SubmitButton loading={sending}>Enviar inscrição</SubmitButton>
         <PrivacyNote />
 
         {error && <Feedback message={error} type="error" />}

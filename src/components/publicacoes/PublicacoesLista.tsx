@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   CATEGORIAS_POST,
   CATEGORIAS_PUBLICACAO,
-  PUBLICACOES,
   formatarData,
   type ItemPublicacao,
 } from "@/data/publicacoes";
@@ -85,44 +84,50 @@ function FilterItem({
   );
 }
 
-export function PublicacoesLista() {
+export function PublicacoesLista({ itens }: { itens: ItemPublicacao[] }) {
   const [categoria, setCategoria] = useState<string>("todas");
   const [ano, setAno] = useState<number | "todos">("todos");
   const [autor, setAutor] = useState<string>("todos");
 
   const categorias = useMemo(() => {
-    const presentes = new Set(PUBLICACOES.map((p) => p.categoria));
-    return ORDEM_CATEGORIAS.filter((c) => presentes.has(c));
-  }, []);
+    const presentes = new Set(itens.map((p) => p.categoria));
+    // Categorias conhecidas na ordem padrão; as novas (criadas no admin)
+    // entram no fim, em ordem alfabética.
+    const conhecidas: string[] = ORDEM_CATEGORIAS.filter((c) => presentes.has(c));
+    const novas = [...presentes]
+      .filter((c) => !conhecidas.includes(c))
+      .sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return [...conhecidas, ...novas];
+  }, [itens]);
 
   const anos = useMemo(
-    () => [...new Set(PUBLICACOES.map((p) => p.ano))].sort((a, b) => b - a),
-    [],
+    () => [...new Set(itens.map((p) => p.ano))].sort((a, b) => b - a),
+    [itens],
   );
 
   const autores = useMemo(
     () =>
-      [...new Set(PUBLICACOES.flatMap((p) => p.autores))].sort((a, b) =>
+      [...new Set(itens.flatMap((p) => p.autores))].sort((a, b) =>
         a.localeCompare(b, "pt-BR"),
       ),
-    [],
+    [itens],
   );
 
   const contagem = useMemo(() => {
     const porCategoria: Record<string, number> = {};
     const porAno: Record<number, number> = {};
     const porAutor: Record<string, number> = {};
-    for (const p of PUBLICACOES) {
+    for (const p of itens) {
       porCategoria[p.categoria] = (porCategoria[p.categoria] ?? 0) + 1;
       porAno[p.ano] = (porAno[p.ano] ?? 0) + 1;
       for (const a of p.autores) porAutor[a] = (porAutor[a] ?? 0) + 1;
     }
     return { porCategoria, porAno, porAutor };
-  }, []);
+  }, [itens]);
 
   const lista = useMemo(
     () =>
-      PUBLICACOES.filter((p) => {
+      itens.filter((p) => {
         if (categoria !== "todas" && p.categoria !== categoria) return false;
         if (ano !== "todos" && p.ano !== ano) return false;
         if (autor !== "todos" && !p.autores.includes(autor)) return false;
@@ -132,7 +137,7 @@ export function PublicacoesLista() {
           ordChave(b).localeCompare(ordChave(a)) ||
           a.titulo.localeCompare(b.titulo),
       ),
-    [categoria, ano, autor],
+    [itens, categoria, ano, autor],
   );
 
   const temFiltro =
@@ -165,7 +170,7 @@ export function PublicacoesLista() {
         <FilterGroupShell title="Categoria">
           <FilterItem
             label="Todas"
-            count={PUBLICACOES.length}
+            count={itens.length}
             active={categoria === "todas"}
             accent="red"
             onClick={() => setCategoria("todas")}
@@ -185,7 +190,7 @@ export function PublicacoesLista() {
         <FilterGroupShell title="Ano">
           <FilterItem
             label="Todos os anos"
-            count={PUBLICACOES.length}
+            count={itens.length}
             active={ano === "todos"}
             accent="blue"
             onClick={() => setAno("todos")}
@@ -205,7 +210,7 @@ export function PublicacoesLista() {
         <FilterGroupShell title="Autor" scroll>
           <FilterItem
             label="Todos os autores"
-            count={PUBLICACOES.length}
+            count={itens.length}
             active={autor === "todos"}
             accent="red"
             onClick={() => setAutor("todos")}

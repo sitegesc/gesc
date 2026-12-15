@@ -3,8 +3,8 @@ import type { StaticImageData } from "next/image";
 import yuri from "@/imgs/pessoas/coordenadores/yuri.webp";
 import rafael from "@/imgs/pessoas/coordenadores/rafael.webp";
 
-// Coordenação — dados reais. Demais nomes (bolsistas, colaboradores) são
-// ILUSTRATIVOS até a coordenação enviar a lista definitiva.
+// Coordenação — dados reais e fixos no código (com foto). Bolsistas e
+// colaboradores ficam no Supabase e são cadastrados pelo /admin.
 
 export type Coordenador = {
   nome: string;
@@ -39,44 +39,8 @@ export type Bolsista = {
   linha: string;
 };
 
-export const BOLSISTAS: Bolsista[] = [
-  {
-    nome: "Ana Beatriz Correia",
-    papel: "Iniciação Científica — Sistemas de Informação",
-    linha: "Teoria dos Jogos e Sociofísica",
-  },
-  {
-    nome: "Rafael Nunes de Souza",
-    papel: "Iniciação Científica — Engenharia de Transportes",
-    linha: "Modelagem e Simulação",
-  },
-  {
-    nome: "Marina Lopes Teixeira",
-    papel: "Extensão — Engenharia Ambiental",
-    linha: "Engenharia de Transportes",
-  },
-  {
-    nome: "Lucas Ferraz Pinto",
-    papel: "Iniciação Científica — Engenharia de Produção",
-    linha: "Pesquisa Operacional e Otimização",
-  },
-  {
-    nome: "Daniel Rodrigo Vicente de Oliveira Lima",
-    papel: "Iniciação Científica - Análise e Desenvolvimento de Sistemas",
-    linha: "Engenharia de Software"
-  }
-];
-
 export type Colaborador = {
   nome: string;
   instituicao: string;
   area: string;
 };
-
-export const COLABORADORES: Colaborador[] = [
-  {
-    nome: "Dr. Serge Galam",
-    instituicao: "Sciences Po Paris (CEVIPOF)",
-    area: "Sociofísica e dinâmica de opinião",
-  },
-];

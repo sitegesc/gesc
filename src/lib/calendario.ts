@@ -1,14 +1,11 @@
 // Montagem da agenda do calendário de oficinas.
 //
-// Portado de assets/js/calendario-aulas.js do site antigo. As oficinas
-// não têm data de início própria — assume-se uma data única
-// (DATA_INICIO_OFICINAS) e, a partir dela, cada oficina acontece 1x por
-// semana no primeiro "dia possível", repetindo pela quantidade de
-// encontros.
+// Portado de assets/js/calendario-aulas.js do site antigo. Cada oficina
+// começa na data própria (startDate) ou, sem ela, no início do semestre;
+// a partir daí acontece 1x por semana no primeiro "dia possível",
+// repetindo pela quantidade de encontros.
 
 import {
-  DATA_INICIO_OFICINAS,
-  OFICINAS,
   WEEKDAY_LABELS,
   WEEKDAY_PLURAL,
   WEEKDAY_SHORT,
@@ -28,9 +25,11 @@ export type Sessao = {
   duration: string;
   number: number;
   total: number;
+  sala: string;
 };
 
 export type OficinaAgenda = Oficina & {
+  sala: string;
   duration: string;
   classWeekday: string;
   possibleDays: string;
@@ -109,15 +108,21 @@ function firstOccurrence(startDate: Date, weekdays: number[]): Date {
   return startDate;
 }
 
-export function buildSchedule(): {
+export function buildSchedule(
+  oficinas: Oficina[],
+  dataInicio: string,
+  salaPadrao: string,
+): {
   sessions: Sessao[];
   legend: OficinaAgenda[];
 } {
   const sessions: Sessao[] = [];
   const legend: OficinaAgenda[] = [];
 
-  OFICINAS.forEach((oficina) => {
-    const start = parseISO(DATA_INICIO_OFICINAS);
+  oficinas.forEach((oficina) => {
+    if (oficina.sessions < 1 || oficina.weekdays.length === 0) return;
+    const sala = oficina.sala || salaPadrao;
+    const start = parseISO(oficina.startDate ?? dataInicio);
     const first = firstOccurrence(start, oficina.weekdays);
     const dates: Date[] = [];
 
@@ -137,11 +142,13 @@ export function buildSchedule(): {
         duration: duracaoLabel(oficina.durationMin),
         number: i + 1,
         total: oficina.sessions,
+        sala,
       });
     }
 
     legend.push({
       ...oficina,
+      sala,
       duration: duracaoLabel(oficina.durationMin),
       classWeekday: WEEKDAY_PLURAL[first.getDay()],
       possibleDays: weekdaysLabel(oficina.weekdays),

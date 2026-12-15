@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
 import {
+  Feedback,
   Field,
   FieldRow,
   SubmitButton,
@@ -11,10 +12,10 @@ import {
   TextArea,
   TextInput,
   inputClass,
-  panelActionClass,
 } from "@/components/ui/FormControls";
-import { AREAS_INTERESSE, CONTATO } from "@/data/gesc";
-import { mailtoHref } from "@/lib/mailto";
+import { Armadilha } from "@/components/ui/Armadilha";
+import { AREAS_INTERESSE } from "@/data/gesc";
+import { enviarFormulario } from "@/lib/forms/enviar";
 
 const EMPTY = {
   nome: "",
@@ -26,51 +27,51 @@ const EMPTY = {
 
 export function ContatoForm() {
   const [values, setValues] = useState(EMPTY);
-  const [href, setHref] = useState<string | null>(null);
+  const [armadilha, setArmadilha] = useState("");
+  const [inicio, setInicio] = useState(() => Date.now());
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const set = <K extends keyof typeof EMPTY>(key: K, value: string) =>
     setValues((prev) => ({ ...prev, [key]: value }));
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError(null);
+    setSending(true);
 
-    const link = mailtoHref(CONTATO.email, `Contato pelo site — ${values.nome}`, [
-      ["Nome", values.nome],
-      ["E-mail", values.email],
-      ["Instituição/empresa", values.instituicao || "—"],
-      ["Área de interesse", values.area || "—"],
-      "",
-      "Mensagem:",
-      values.mensagem,
-    ]);
+    const resultado = await enviarFormulario("/api/contato", {
+      ...values,
+      site: armadilha,
+      inicio,
+    });
+    setSending(false);
 
-    setHref(link);
-    window.location.href = link;
+    if (resultado.ok) setDone(true);
+    else setError(resultado.erro);
   }
 
-  if (href) {
+  if (done) {
     return (
       <SuccessPanel
-        title="Falta só enviar o e-mail"
-        resetLabel="Preencher de novo"
+        title="Mensagem enviada!"
+        resetLabel="Enviar outra mensagem"
         onReset={() => {
           setValues(EMPTY);
-          setHref(null);
+          setDone(false);
+          setInicio(Date.now());
         }}
-        action={
-          <a href={href} className={panelActionClass}>
-            Abrir e-mail
-          </a>
-        }
       >
-        Abrimos seu programa de e-mail com a mensagem já preenchida. Se nada
-        abriu, use o botão abaixo — ou escreva direto para {CONTATO.email}.
+        Obrigado pelo contato, {values.nome}. Vamos responder no e-mail{" "}
+        {values.email} assim que possível.
       </SuccessPanel>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} className="relative">
+      <Armadilha value={armadilha} onChange={setArmadilha} />
       <p className="mb-5 text-[0.8rem] text-[#666]">
         Campos marcados com <span className="text-brand-red">*</span> são
         obrigatórios.
@@ -139,10 +140,11 @@ export function ContatoForm() {
         />
       </Field>
 
-      <SubmitButton>Enviar mensagem</SubmitButton>
+      <SubmitButton loading={sending}>Enviar mensagem</SubmitButton>
+      {error && <Feedback message={error} type="error" />}
       <p className="text-center text-[0.75rem] text-[#999]">
-        O envio abre seu programa de e-mail com os dados preenchidos. Eles são
-        usados apenas para responder ao seu contato — veja a{" "}
+        Os dados enviados são usados apenas para responder ao seu contato —
+        veja a{" "}
         <Link href="/privacidade" className="underline hover:text-brand-red">
           Política de Privacidade
         </Link>

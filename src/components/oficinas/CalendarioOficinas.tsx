@@ -3,14 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 
 import {
-  SALA_OFICINAS,
   WEEKDAY_LABELS,
   WEEKDAY_SHORT,
   encontrosLabel,
 } from "@/data/oficinas";
 import {
   addDays,
-  buildSchedule,
   capitalize,
   formatDate,
   formatShortDate,
@@ -42,8 +40,15 @@ type ModalState =
 
 const MOBILE_QUERY = "(max-width: 620px)";
 
-export function CalendarioOficinas() {
-  const { sessions, legend } = useMemo(() => buildSchedule(), []);
+// `sessions` precisa ter ao menos um encontro — quem chama
+// (CalendarioSemestres) mostra um aviso quando o semestre está vazio.
+export function CalendarioOficinas({
+  sessions,
+  legend,
+}: {
+  sessions: Sessao[];
+  legend: OficinaAgenda[];
+}) {
 
   const byDay = useMemo(() => {
     const map = new Map<string, Sessao[]>();
@@ -532,7 +537,7 @@ function DayModalBody({ list }: { list: Sessao[] }) {
               {session.total}
             </span>
             <span className="mt-1 inline-flex items-center gap-1.5 text-[0.75rem] font-semibold text-brand-blue">
-              <MapPinIcon className="h-3 w-3" /> Sala {SALA_OFICINAS}
+              <MapPinIcon className="h-3 w-3" /> Sala {session.sala}
             </span>
           </span>
         </div>
@@ -557,7 +562,7 @@ function WorkshopModalBody({ workshop }: { workshop: OficinaAgenda }) {
     },
     {
       icon: <MapPinIcon className="h-3.5 w-3.5" />,
-      text: `Sala ${SALA_OFICINAS}`,
+      text: `Sala ${workshop.sala}`,
     },
     ...(workshop.weekdays.length > 1
       ? [

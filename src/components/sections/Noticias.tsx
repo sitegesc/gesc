@@ -1,17 +1,12 @@
 import Link from "next/link";
 
-import { PUBLICACOES, formatarData } from "@/data/publicacoes";
+import { formatarData, type ItemPublicacao } from "@/data/publicacoes";
+import { getPublicacoes } from "@/lib/data/publico";
 
 // Mostra os itens mais recentes de /publicacoes (posts dos bolsistas e
 // publicações). Sem conteúdo fixo — segue os dados.
 
-const ordChave = (p: (typeof PUBLICACOES)[number]) => p.data ?? String(p.ano);
-
-const recentes = [...PUBLICACOES]
-  .sort((a, b) => ordChave(b).localeCompare(ordChave(a)))
-  .slice(0, 4);
-
-const [destaque, ...lista] = recentes;
+const ordChave = (p: ItemPublicacao) => p.data ?? String(p.ano);
 
 const btnLink =
   "mt-auto self-start border-b-2 border-brand-blue pb-[5px] text-[0.85rem] font-bold text-brand-blue transition-colors duration-300 hover:border-brand-red hover:text-brand-red";
@@ -29,11 +24,15 @@ function ImagePlaceholder({ className }: { className: string }) {
   );
 }
 
-function selo(p: (typeof PUBLICACOES)[number]) {
+function selo(p: ItemPublicacao) {
   return `${p.categoria} · ${p.data ? formatarData(p.data) : p.ano}`;
 }
 
-export function Noticias() {
+export async function Noticias() {
+  const recentes = [...(await getPublicacoes())]
+    .sort((a, b) => ordChave(b).localeCompare(ordChave(a)))
+    .slice(0, 4);
+  const [destaque, ...lista] = recentes;
   if (!destaque) return null;
 
   return (

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-import { PUBLICACOES } from "@/data/publicacoes";
+import { getPublicacoes } from "@/lib/data/publico";
 import { SITE_URL } from "@/lib/site";
 
 const ROTAS = [
@@ -21,7 +21,9 @@ const ROTAS = [
   "/oficinas/inscricao-professores",
 ];
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const agora = new Date();
 
   const estaticas: MetadataRoute.Sitemap = ROTAS.map((path) => ({
@@ -31,7 +33,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: path === "" ? 1 : 0.7,
   }));
 
-  const publicacoes: MetadataRoute.Sitemap = PUBLICACOES.map((p) => ({
+  const publicacoes: MetadataRoute.Sitemap = (await getPublicacoes()).map((p) => ({
     url: `${SITE_URL}/publicacoes/${p.slug}`,
     lastModified: p.data ? new Date(p.data) : agora,
     changeFrequency: "yearly",

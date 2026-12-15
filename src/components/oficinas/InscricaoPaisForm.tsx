@@ -1,17 +1,20 @@
 "use client";
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import {
-  OFICINAS,
+  WEEKDAY_LABELS,
   diasPossiveis,
   duracaoLabel,
   encontrosLabel,
   type Oficina,
+  type SemestreComOficinas,
 } from "@/data/oficinas";
 import { CONTATO } from "@/data/gesc";
 import { weekdaysLabel } from "@/lib/calendario";
-import { mailtoHref } from "@/lib/mailto";
+import { enviarFormulario } from "@/lib/forms/enviar";
+import { Armadilha } from "@/components/ui/Armadilha";
 import { Modal } from "@/components/ui/Modal";
 
 import {
@@ -24,7 +27,6 @@ import {
   SuccessPanel,
   TextInput,
   maskPhone,
-  panelActionClass,
 } from "@/components/ui/FormControls";
 import { CalendarIcon, ClockIcon, RepeatIcon } from "@/components/ui/icons";
 
@@ -43,11 +45,22 @@ function parseAge(value: string): number {
   return Number.isInteger(age) && age >= 1 ? age : 0;
 }
 
-export function InscricaoPaisForm() {
+export function InscricaoPaisForm({
+  semestres,
+}: {
+  /** Semestres com inscrições abertas. */
+  semestres: SemestreComOficinas[];
+}) {
+  const [semestreId, setSemestreId] = useState(semestres[0]?.id ?? "");
+  const semestre = semestres.find((s) => s.id === semestreId) ?? semestres[0];
+  const OFICINAS = useMemo(() => semestre?.oficinas ?? [], [semestre]);
   const [values, setValues] = useState(EMPTY);
+  const [armadilha, setArmadilha] = useState("");
+  const [inicio, setInicio] = useState(() => Date.now());
+  const [sending, setSending] = useState(false);
+  const [done, setDone] = useState(false);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [availability, setAvailability] = useState<Record<string, string[]>>({});
-  const [href, setHref] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [detailsId, setDetailsId] = useState<string | null>(null);
@@ -99,7 +112,7 @@ export function InscricaoPaisForm() {
 
   const selectedIds = useMemo(
     () => OFICINAS.filter((o) => selected[o.id]).map((o) => o.id),
-    [selected],
+    [OFICINAS, selected],
   );
 
   const missingDayFor = (id: string) =>
@@ -125,7 +138,7 @@ export function InscricaoPaisForm() {
     return age <= 9 ? byAge.upTo9 : byAge.from10;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
 
@@ -146,55 +159,63 @@ export function InscricaoPaisForm() {
     }
     setError(null);
 
-    const oficinasSelecionadas = selectedIds.map((id) => {
-      const o = OFICINAS.find((item) => item.id === id)!;
-      const valor = o.ageBased
-        ? `${o.ageBased.baseValue} - Turma ${turma}`
-        : o.title;
-      return `${valor} [dias: ${(availability[id] ?? []).join(", ")}]`;
+    setSending(true);
+    const resultado = await enviarFormulario("/api/inscricoes", {
+      semestreId: semestreId,
+      alunoNome: values.fullName,
+      idade: age,
+      responsavelNome: values.guardianName,
+      telefone: values.phone,
+      oficinas: selectedIds.map((id) => ({
+        id,
+        dias: (availability[id] ?? []).map((label) =>
+          WEEKDAY_LABELS.indexOf(label as (typeof WEEKDAY_LABELS)[number]),
+        ),
+      })),
+      site: armadilha,
+      inicio,
     });
+    setSending(false);
 
-    const link = mailtoHref(
-      CONTATO.email,
-      `Inscrição em oficinas — ${values.fullName}`,
-      [
-        ["Nome do aluno", values.fullName],
-        ["Idade", values.age],
-        ["Responsável", values.guardianName],
-        ["Telefone", values.phone],
-        "",
-        "Oficinas:",
-        ...oficinasSelecionadas,
-      ],
-    );
-
-    setHref(link);
-    window.location.href = link;
+    if (resultado.ok) setDone(true);
+    else setError(resultado.erro);
   }
 
   function reset() {
     setValues(EMPTY);
     setSelected({});
     setAvailability({});
-    setHref(null);
+    setDone(false);
     setError(null);
     setSubmitted(false);
+    setInicio(Date.now());
   }
 
-  if (href) {
+  function trocarSemestre(id: string) {
+    setSemestreId(id);
+    setSelected({});
+    setAvailability({});
+    setError(null);
+  }
+
+  if (!semestre) {
     return (
-      <SuccessPanel
-        title="Falta só enviar o e-mail"
-        resetLabel="Preencher de novo"
-        onReset={reset}
-        action={
-          <a href={href} className={panelActionClass}>
-            Abrir e-mail
-          </a>
-        }
-      >
-        Abrimos seu programa de e-mail com a inscrição já preenchida. Se nada
-        abriu, use o botão abaixo — ou escreva para {CONTATO.email}.
+      <p className="py-6 text-center text-[0.95rem] leading-relaxed text-[#555]">
+        As inscrições nas oficinas estão fechadas no momento. Acompanhe o{" "}
+        <Link href="/oficinas/calendario" className="font-semibold text-brand-blue underline">
+          calendário
+        </Link>{" "}
+        ou escreva para {CONTATO.email}.
+      </p>
+    );
+  }
+
+  if (done) {
+    return (
+      <SuccessPanel title="Inscrição recebida!" onReset={reset}>
+        Recebemos a inscrição de {values.fullName} para o semestre{" "}
+        {semestre.rotulo}. A organização vai entrar em contato pelo telefone
+        informado para confirmar o dia da turma.
       </SuccessPanel>
     );
   }
@@ -210,7 +231,35 @@ export function InscricaoPaisForm() {
         obrigatórios.
       </p>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} className="relative">
+        <Armadilha value={armadilha} onChange={setArmadilha} />
+
+        {semestres.length > 1 && (
+          <FormSection title="Semestre">
+            <div className="flex flex-wrap gap-2">
+              {semestres.map((s) => (
+                <label
+                  key={s.id}
+                  className={`flex cursor-pointer items-center gap-2 rounded-full border px-3.5 py-2 text-[0.85rem] font-semibold transition-colors ${
+                    s.id === semestre.id
+                      ? "border-brand-blue bg-[#e7edf8] text-brand-blue"
+                      : "border-[#cfd5df] bg-white text-[#394150]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="semestre"
+                    className="accent-brand-blue"
+                    checked={s.id === semestre.id}
+                    onChange={() => trocarSemestre(s.id)}
+                  />
+                  {s.rotulo}
+                </label>
+              ))}
+            </div>
+          </FormSection>
+        )}
+
         <FormSection title="Dados Pessoais">
           <FieldRow>
             <Field label="Nome completo (aluno)" htmlFor="fullName" required>
@@ -270,10 +319,20 @@ export function InscricaoPaisForm() {
             <span className="text-brand-red">*</span>
           </p>
 
-          {!ageValid && (
+          {!ageValid && OFICINAS.some((o) => o.ageBased) && (
             <p className="mb-3 text-[0.75rem] text-[#888]">
               Informe a idade do aluno para liberar as oficinas com turmas por
-              faixa etária (IA, Criando Histórias e Cálculo).
+              faixa etária (
+              {OFICINAS.filter((o) => o.ageBased)
+                .map((o) => o.short)
+                .join(", ")}
+              ).
+            </p>
+          )}
+
+          {OFICINAS.length === 0 && (
+            <p className="mb-3 text-[0.85rem] text-[#666]">
+              As oficinas deste semestre ainda não foram cadastradas.
             </p>
           )}
 
@@ -391,7 +450,7 @@ export function InscricaoPaisForm() {
           </p>
         </FormSection>
 
-        <SubmitButton disabled={!formValid}>
+        <SubmitButton disabled={!formValid} loading={sending}>
           Enviar inscrição
         </SubmitButton>
         <PrivacyNote />
