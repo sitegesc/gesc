@@ -11,6 +11,7 @@ const ITENS = [
   { href: "/admin/mensagens", rotulo: "Mensagens" },
   { href: "/admin/publicacoes", rotulo: "Publicações" },
   { href: "/admin/equipe", rotulo: "Equipe" },
+  { href: "/admin/orientacoes", rotulo: "Orientações" },
   { href: "/admin/usuarios", rotulo: "Administradores" },
   { href: "/admin/conta", rotulo: "Minha conta", soCelular: true },
 ];

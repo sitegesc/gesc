@@ -44,3 +44,30 @@ export type Colaborador = {
   instituicao: string;
   area: string;
 };
+
+export type TipoOrientacao = "ic" | "ic_em" | "mestrado" | "doutorado";
+
+export const TIPOS_ORIENTACAO: Record<TipoOrientacao, string> = {
+  doutorado: "Doutorado",
+  mestrado: "Mestrado",
+  ic: "Iniciação Científica",
+  ic_em: "Iniciação Científica — Ensino Médio",
+};
+
+/** Ordem em que os tipos aparecem na página. */
+export const ORDEM_TIPOS: TipoOrientacao[] = ["doutorado", "mestrado", "ic", "ic_em"];
+
+export type Orientacao = {
+  id: string;
+  estudantes: string[];
+  titulo: string;
+  tipo: TipoOrientacao;
+  situacao: "andamento" | "concluida";
+  curso: string | null;
+  instituicao: string | null;
+  fomento: string[];
+  anoInicio: number | null;
+  anoFim: number | null;
+  orientador: string | null;
+  coorientador: string | null;
+};

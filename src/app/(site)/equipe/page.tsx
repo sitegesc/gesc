@@ -4,7 +4,8 @@ import Image from "next/image";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { AvatarPlaceholder } from "@/components/ui/AvatarPlaceholder";
 import { COORDENADORES } from "@/data/equipe";
-import { getBolsistas, getColaboradores } from "@/lib/data/publico";
+import { Orientacoes } from "@/components/sections/Orientacoes";
+import { getBolsistas, getColaboradores, getOrientacoes } from "@/lib/data/publico";
 
 export const metadata: Metadata = {
   title: "Equipe",
@@ -19,9 +20,10 @@ const h2Class =
   "mb-6 border-b border-[#e6e6e6] pb-2 text-[1.15rem] font-bold text-brand-blue";
 
 export default async function EquipePage() {
-  const [bolsistas, colaboradores] = await Promise.all([
+  const [bolsistas, colaboradores, orientacoes] = await Promise.all([
     getBolsistas(),
     getColaboradores(),
+    getOrientacoes(),
   ]);
 
   return (
@@ -93,6 +95,8 @@ export default async function EquipePage() {
           </div>
         </section>
         )}
+
+        <Orientacoes orientacoes={orientacoes} h2Class={h2Class} />
 
         {/* Colaboradores */}
         {colaboradores.length > 0 && (

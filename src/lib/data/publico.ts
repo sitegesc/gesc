@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { Bolsista, Colaborador } from "@/data/equipe";
+import type { Bolsista, Colaborador, Orientacao } from "@/data/equipe";
 import type { Oficina, Semestre, SemestreComOficinas } from "@/data/oficinas";
 import type { ItemPublicacao } from "@/data/publicacoes";
 import { supabaseConfigurado } from "@/lib/supabase/env";
@@ -187,4 +187,32 @@ export const getColaboradores = cache(async (): Promise<Colaborador[]> => {
     .order("nome");
   logErro("colaboradores", error);
   return (data ?? []) as Colaborador[];
+});
+
+export const getOrientacoes = cache(async (): Promise<Orientacao[]> => {
+  if (!supabaseConfigurado) return [];
+  const { data, error } = await supabasePublico()
+    .from("orientacoes")
+    .select(
+      "id, estudantes, titulo, tipo, situacao, curso, instituicao, fomento, ano_inicio, ano_fim, orientador, coorientador",
+    )
+    .order("ordem")
+    .order("ano_fim", { ascending: false, nullsFirst: false })
+    .order("ano_inicio", { ascending: false, nullsFirst: false })
+    .order("titulo");
+  logErro("orientacoes", error);
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    estudantes: r.estudantes,
+    titulo: r.titulo,
+    tipo: r.tipo,
+    situacao: r.situacao,
+    curso: r.curso,
+    instituicao: r.instituicao,
+    fomento: r.fomento ?? [],
+    anoInicio: r.ano_inicio,
+    anoFim: r.ano_fim,
+    orientador: r.orientador,
+    coorientador: r.coorientador,
+  }));
 });
