@@ -65,7 +65,7 @@ jobs:
           # No workflow_run, publica exatamente o commit que passou no CI.
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - if: steps.token.outputs.ok == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -105,7 +105,7 @@ jobs:
       - if: steps.token.outputs.ok == 'true'
         uses: actions/checkout@v4
       - if: steps.token.outputs.ok == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
